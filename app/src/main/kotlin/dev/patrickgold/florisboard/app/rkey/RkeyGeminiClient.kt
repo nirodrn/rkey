@@ -14,6 +14,7 @@ object RkeyGeminiClient {
         val body = JSONObject()
             .put("model", "gemini-3.8-flash")
             .put("input", prompt)
+            .put("store", false)
         val connection = URL("https://generativelanguage.googleapis.com/v1beta/interactions")
             .openConnection() as HttpURLConnection
         try {
