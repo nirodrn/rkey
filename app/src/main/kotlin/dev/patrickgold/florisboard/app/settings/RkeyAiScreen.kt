@@ -131,7 +131,7 @@ fun RkeyAiScreen() {
 
             Spacer(Modifier.height(8.dp))
             Text("Local reply memory", style = MaterialTheme.typography.titleMedium)
-            Text("Learning starts off. When enabled, Rkey saves text from supported fields on this device as input sessions end. It skips password, email, and fields that opt out. You can also save and search text manually.")
+            Text("Learning starts off. When enabled, Rkey saves text from supported fields on this device when you send a message or an input session ends. It skips password, email, and fields that opt out. You can also save and search text manually.")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Enable local learning", Modifier.padding(top = 12.dp))
                 Switch(checked = learningEnabled, onCheckedChange = {

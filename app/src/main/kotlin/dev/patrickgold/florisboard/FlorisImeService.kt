@@ -99,6 +99,15 @@ class FlorisImeService : LifecycleInputMethodService() {
             return FlorisImeServiceReference.get()?.currentInputConnection
         }
 
+        fun captureTextForLocalLearning() {
+            val ims = FlorisImeServiceReference.get() ?: return
+            RkeyLocalLearning.captureFinishedText(
+                context = ims,
+                editorInfo = ims.currentInputEditorInfo,
+                inputConnection = ims.currentInputConnection,
+            )
+        }
+
         /**
          * Hides the IME and launches [FlorisAppActivity].
          */

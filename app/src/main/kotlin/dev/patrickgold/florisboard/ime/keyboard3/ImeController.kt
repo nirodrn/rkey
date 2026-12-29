@@ -529,6 +529,9 @@ class ImeController(
         }
 
         fun emitEnterAction(action: ImeOptions.Action) {
+            if (action == ImeOptions.Action.SEND) {
+                FlorisImeService.captureTextForLocalLearning()
+            }
             state.editor.performEditorAction(action)
         }
 
