@@ -5,7 +5,7 @@ Rkey is an Android keyboard based on the open-source FlorisBoard project. It com
 ## Features
 
 - Android keyboard with customizable layouts, themes, emoji, and clipboard tools.
-- Optional local reply memory with keyword search. Learning is off by default, stays on the device, and skips password, email, and fields that opt out of personalized learning. Saved memory can be searched or cleared from Rkey AI & Memory settings.
+- Optional local reply memory with keyword search. Learning is off by default. When enabled, Rkey stores text from supported fields on this device when you send a message or leave an input session, skipping password, email, and fields that opt out. Saved memory can be searched or cleared from Rkey AI & Memory settings.
 - Gemini writing tools for grammar and clarity fixes and reply drafts. The API key is encrypted with Android Keystore. Text is sent to Google only when the user taps an AI action, and suggestions are shown for review.
 
 ## Build from PowerShell
