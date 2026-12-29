@@ -6,7 +6,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Private, on-device full-text index. Calls are intended for explicit user-approved text only. */
-class ReplyMemoryStore(context: Context) : SQLiteOpenHelper(context, "rkey_reply_memory.db", null, 1) {
+class ReplyMemoryStore(
+    context: Context,
+    databaseName: String = "rkey_reply_memory.db",
+) : SQLiteOpenHelper(context, databaseName, null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE VIRTUAL TABLE reply_memory USING fts4(body, tokenize=unicode61)")
     }
