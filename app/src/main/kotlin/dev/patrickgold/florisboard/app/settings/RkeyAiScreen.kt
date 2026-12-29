@@ -15,7 +15,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import android.content.ClipData
+import android.content.ClipboardManager
 import dev.patrickgold.florisboard.app.components.FlorisScreenNg
 import dev.patrickgold.florisboard.app.rkey.ReplyMemoryStore
 import dev.patrickgold.florisboard.app.rkey.RkeyGeminiClient
@@ -39,9 +43,17 @@ fun RkeyAiScreen() {
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("rkey_ai", android.content.Context.MODE_PRIVATE) }
     val memory = remember { ReplyMemoryStore(context.applicationContext) }
+    DisposableEffect(memory) {
+        onDispose { memory.close() }
+    }
     var apiKey by remember { mutableStateOf(RkeySecureSettings.readGeminiKey(context).orEmpty()) }
     var learningEnabled by remember { mutableStateOf(prefs.getBoolean("local_learning_enabled", false)) }
-    var draft by remember { mutableStateOf("") }
+    var draft by remember {
+        val pending = prefs.getString("pending_ai_draft", "").orEmpty()
+        prefs.edit().remove("pending_ai_draft").apply()
+        mutableStateOf(pending)
+    }
+    var memoryDraft by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
     var matches by remember { mutableStateOf(emptyList<String>()) }
     var result by remember { mutableStateOf("") }
@@ -105,14 +117,21 @@ fun RkeyAiScreen() {
             }
             if (result.isNotBlank()) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
-                    Text(result, Modifier.fillMaxWidth().padding(14.dp))
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(result)
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Rkey AI suggestion", result))
+                            status = "Suggestion copied. Review it before sending."
+                        }) { Text("Copy suggestion") }
+                    }
                 }
             }
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
 
             Spacer(Modifier.height(8.dp))
             Text("Local reply memory", style = MaterialTheme.typography.titleMedium)
-            Text("Memory stays on this device. Learning starts off. You choose when to save or search text.")
+            Text("Learning starts off. When enabled, Rkey saves text from supported fields on this device as input sessions end. It skips password, email, and fields that opt out. You can also save and search text manually.")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Enable local learning", Modifier.padding(top = 12.dp))
                 Switch(checked = learningEnabled, onCheckedChange = {
@@ -121,17 +140,17 @@ fun RkeyAiScreen() {
                 })
             }
             OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it },
+                value = memoryDraft,
+                onValueChange = { memoryDraft = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Text to save locally") },
                 minLines = 2,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = learningEnabled && draft.isNotBlank(), onClick = {
+                Button(enabled = learningEnabled && memoryDraft.isNotBlank(), onClick = {
                     scope.launch {
                         try {
-                            withContext(Dispatchers.IO) { memory.save(draft) }
+                            withContext(Dispatchers.IO) { memory.save(memoryDraft) }
                             status = "Saved on this device."
                         } catch (e: Exception) { status = e.message ?: "Could not save memory." }
                     }

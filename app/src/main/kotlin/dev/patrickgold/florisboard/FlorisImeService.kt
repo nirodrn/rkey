@@ -19,6 +19,7 @@ package dev.patrickgold.florisboard
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.content.res.Configuration
 import android.inputmethodservice.ExtractEditText
 import android.os.Build
@@ -33,6 +34,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputConnection
+import android.text.InputType
 import android.view.inputmethod.InputMethodInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.inline.InlinePresentationSpec
@@ -104,6 +106,44 @@ class FlorisImeService : LifecycleInputMethodService() {
             val ims = FlorisImeServiceReference.get() ?: return
             ims.requestHideSelf(0)
             ims.launchActivity(FlorisAppActivity::class) {
+                it.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        }
+
+        /** Opens Rkey's writing tools with the selected text or current text before the cursor. */
+        fun launchRkeyAi() {
+            val ims = FlorisImeServiceReference.get() ?: return
+            val editorInfo = ims.currentInputEditorInfo ?: return
+            val connection = ims.currentInputConnection ?: return
+            val inputType = editorInfo.inputType
+            val variation = inputType and InputType.TYPE_MASK_VARIATION
+            val sensitiveVariations = setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI,
+            )
+            if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT ||
+                variation in sensitiveVariations ||
+                editorInfo.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+            ) return
+
+            val draft = connection.getSelectedText(0)?.toString()?.takeIf { it.isNotBlank() }
+                ?: connection.getTextBeforeCursor(2_000, 0)?.toString().orEmpty()
+            ims.getSharedPreferences("rkey_ai", Context.MODE_PRIVATE).edit()
+                .putString("pending_ai_draft", draft)
+                .apply()
+            ims.requestHideSelf(0)
+            ims.launchActivity(FlorisAppActivity::class) {
+                it.action = Intent.ACTION_VIEW
+                it.data = Uri.parse("ui://florisboard/settings/rkey-ai")
+                it.addCategory(Intent.CATEGORY_BROWSABLE)
                 it.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP

@@ -23,9 +23,16 @@ class ReplyMemoryStore(context: Context) : SQLiteOpenHelper(context, "rkey_reply
     }
 
     fun search(query: String, limit: Int = 8): List<String> {
-        val terms = query.lowercase().split(Regex("[^\\p{L}\\p{N}']+")).filter { it.length >= 2 }.distinct().take(8)
+        // Build prefix terms from Unicode letters and digits only so user punctuation cannot
+        // change the FTS query syntax. The newest words are the most useful typing context.
+        val terms = Regex("[\\p{L}\\p{N}]{2,}")
+            .findAll(query.lowercase())
+            .map { it.value }
+            .distinct()
+            .toList()
+            .takeLast(8)
         if (terms.isEmpty()) return emptyList()
-        val match = terms.joinToString(" OR ") { "${it.replace("\"", "") }*" }
+        val match = terms.joinToString(" OR ") { "$it*" }
         return readableDatabase.rawQuery(
             "SELECT body FROM reply_memory WHERE reply_memory MATCH ? ORDER BY rowid DESC LIMIT ?",
             arrayOf(match, limit.coerceIn(1, 20).toString()),

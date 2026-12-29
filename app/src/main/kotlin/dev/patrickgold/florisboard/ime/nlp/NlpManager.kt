@@ -19,6 +19,7 @@ package dev.patrickgold.florisboard.ime.nlp
 import android.content.Context
 import android.os.SystemClock
 import android.util.LruCache
+import android.view.inputmethod.EditorInfo
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.clipboardManager
 import dev.patrickgold.florisboard.ime.clipboard.provider.ClipboardItem
@@ -59,6 +60,7 @@ class NlpManager(context: Context) {
     private val subtypeManager by context.subtypeManager()
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val replyMemoryStore by lazy { ReplyMemoryStore(appContext) }
     private val clipboardSuggestionProvider = ClipboardSuggestionProvider(context)
     private val emojiSuggestionProvider = EmojiSuggestionProvider(context)
     private val providers = guardedByLock {
@@ -298,19 +300,23 @@ class NlpManager(context: Context) {
                             dev.patrickgold.florisboard.ime.editor.InputAttributes.Variation.VISIBLE_PASSWORD,
                             dev.patrickgold.florisboard.ime.editor.InputAttributes.Variation.WEB_PASSWORD,
                             dev.patrickgold.florisboard.ime.editor.InputAttributes.Variation.EMAIL_ADDRESS,
+                            dev.patrickgold.florisboard.ime.editor.InputAttributes.Variation.EMAIL_SUBJECT,
                             dev.patrickgold.florisboard.ime.editor.InputAttributes.Variation.WEB_EMAIL_ADDRESS,
+                            dev.patrickgold.florisboard.ime.editor.InputAttributes.Variation.POSTAL_ADDRESS,
+                            dev.patrickgold.florisboard.ime.editor.InputAttributes.Variation.URI,
                         )
+                    val optedOut = snapshot.editor.info.base.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
                     val learningEnabled = appContext.getSharedPreferences("rkey_ai", Context.MODE_PRIVATE)
                         .getBoolean("local_learning_enabled", false)
                     val query = snapshot.content.surroundingText.textBefore.toString().takeLast(100)
-                    val remembered = if (learningEnabled && !isSensitiveField && query.length >= 3) {
-                        runCatching { ReplyMemoryStore(appContext).use { store -> store.search(query, 2) } }
+                    val remembered = if (learningEnabled && !isSensitiveField && !optedOut && query.length >= 3) {
+                        runCatching { replyMemoryStore.search(query, 2) }
                             .getOrDefault(emptyList())
                             .map(::ReplyMemorySuggestionCandidate)
                     } else {
                         emptyList()
                     }
-                    (standard + remembered).distinctBy { it.text.toString() }.take(8)
+                    (remembered + standard).distinctBy { it.text.toString() }.take(8)
                 }
                 else -> emptyList()
             }

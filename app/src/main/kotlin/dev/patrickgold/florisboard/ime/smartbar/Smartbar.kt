@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -56,7 +57,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.R
+import dev.patrickgold.florisboard.FlorisImeService
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
+import dev.patrickgold.florisboard.ime.editor.InputAttributes
 import dev.patrickgold.florisboard.ime.keyboard.FlorisImeSizing
 import dev.patrickgold.florisboard.ime.keyboard3.LocalImeController
 import dev.patrickgold.florisboard.ime.nlp.NlpInlineAutofill
@@ -318,6 +321,32 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
         }
     }
 
+    @Composable
+    fun RkeyAiAction() {
+        val attributes = imeState.editor.info.inputAttributes
+        val sensitive = attributes.type != InputAttributes.Type.TEXT ||
+            attributes.variation in setOf(
+                InputAttributes.Variation.PASSWORD,
+                InputAttributes.Variation.VISIBLE_PASSWORD,
+                InputAttributes.Variation.WEB_PASSWORD,
+                InputAttributes.Variation.EMAIL_ADDRESS,
+                InputAttributes.Variation.EMAIL_SUBJECT,
+                InputAttributes.Variation.WEB_EMAIL_ADDRESS,
+                InputAttributes.Variation.POSTAL_ADDRESS,
+                InputAttributes.Variation.URI,
+            ) || imeState.editor.info.base.imeOptions and
+            android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        if (!sensitive) {
+            SnyggIconButton(
+                elementName = FlorisImeUi.SmartbarActionKey.elementName,
+                onClick = { FlorisImeService.launchRkeyAi() },
+                modifier = Modifier.sizeIn(maxHeight = FlorisImeSizing.smartbarHeight).aspectRatio(1f),
+            ) {
+                SnyggIcon(imageVector = Icons.Default.AutoAwesome)
+            }
+        }
+    }
+
     SideEffect {
         if (!shouldAnimate) {
             scope.launch {
@@ -352,9 +381,11 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
                 if (!flipToggles) {
                     SharedActionsToggle()
                     CenterContent()
+                    RkeyAiAction()
                     StickyAction()
                 } else {
                     StickyAction()
+                    RkeyAiAction()
                     CenterContent()
                     SharedActionsToggle()
                 }
@@ -364,9 +395,11 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
                 if (!flipToggles) {
                     ExtendedActionsToggle()
                     CenterContent()
+                    RkeyAiAction()
                     StickyAction()
                 } else {
                     StickyAction()
+                    RkeyAiAction()
                     CenterContent()
                     ExtendedActionsToggle()
                 }

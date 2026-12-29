@@ -5,7 +5,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 object RkeyGeminiClient {
     suspend fun generate(apiKey: String, instruction: String, draft: String): String = withContext(Dispatchers.IO) {
@@ -13,10 +12,9 @@ object RkeyGeminiClient {
         require(draft.isNotBlank()) { "Enter text to work on." }
         val prompt = "$instruction\n\nText supplied by the user:\n$draft"
         val body = JSONObject()
-            .put("contents", org.json.JSONArray().put(JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", prompt)))))
-            .put("generationConfig", JSONObject().put("temperature", 0.5).put("maxOutputTokens", 512))
-        val key = URLEncoder.encode(apiKey, Charsets.UTF_8.name())
-        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$key")
+            .put("model", "gemini-3.8-flash")
+            .put("input", prompt)
+        val connection = URL("https://generativelanguage.googleapis.com/v1beta/interactions")
             .openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -24,14 +22,24 @@ object RkeyGeminiClient {
             connection.readTimeout = 30_000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("x-goog-api-key", apiKey)
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             if (status !in 200..299) error("Gemini request failed (HTTP $status). Check the key and try again.")
-            JSONObject(response).getJSONArray("candidates")
-                .getJSONObject(0).getJSONObject("content").getJSONArray("parts")
-                .getJSONObject(0).getString("text").trim()
+            val steps = JSONObject(response).getJSONArray("steps")
+            buildString {
+                for (index in 0 until steps.length()) {
+                    val step = steps.getJSONObject(index)
+                    if (step.optString("type") != "model_output") continue
+                    val content = step.optJSONArray("content") ?: continue
+                    for (contentIndex in 0 until content.length()) {
+                        val item = content.getJSONObject(contentIndex)
+                        if (item.optString("type") == "text") append(item.optString("text"))
+                    }
+                }
+            }.trim().also { if (it.isBlank()) error("Gemini returned no text. Try again.") }
         } finally {
             connection.disconnect()
         }
