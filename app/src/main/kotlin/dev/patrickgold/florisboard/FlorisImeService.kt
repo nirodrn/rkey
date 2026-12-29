@@ -99,6 +99,40 @@ class FlorisImeService : LifecycleInputMethodService() {
             return FlorisImeServiceReference.get()?.currentInputConnection
         }
 
+        /** Replaces the exact text Rkey AI was opened for, if the editor still has that text. */
+        fun applyRkeyAiSuggestion(expectedDraft: String, suggestion: String): Boolean {
+            if (expectedDraft.isBlank() || suggestion.isBlank()) return false
+            val ims = FlorisImeServiceReference.get() ?: return false
+            val editorInfo = ims.currentInputEditorInfo ?: return false
+            val connection = ims.currentInputConnection ?: return false
+            val inputType = editorInfo.inputType
+            val variation = inputType and InputType.TYPE_MASK_VARIATION
+            val sensitiveVariations = setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI,
+            )
+            if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT ||
+                variation in sensitiveVariations ||
+                editorInfo.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+            ) return false
+
+            val selectedText = connection.getSelectedText(0)?.toString()
+            if (selectedText == expectedDraft) {
+                return connection.commitText(suggestion, 1)
+            }
+            val textBeforeCursor = connection.getTextBeforeCursor(expectedDraft.length, 0)?.toString()
+                ?: return false
+            if (textBeforeCursor != expectedDraft) return false
+            if (!connection.deleteSurroundingText(expectedDraft.length, 0)) return false
+            return connection.commitText(suggestion, 1)
+        }
+
         fun captureTextForLocalLearning() {
             val ims = FlorisImeServiceReference.get() ?: return
             RkeyLocalLearning.captureFinishedText(
@@ -147,6 +181,7 @@ class FlorisImeService : LifecycleInputMethodService() {
                 ?: connection.getTextBeforeCursor(2_000, 0)?.toString().orEmpty()
             ims.getSharedPreferences("rkey_ai", Context.MODE_PRIVATE).edit()
                 .putString("pending_ai_draft", draft)
+                .putBoolean("pending_ai_target", true)
                 .apply()
             ims.requestHideSelf(0)
             ims.launchActivity(FlorisAppActivity::class) {

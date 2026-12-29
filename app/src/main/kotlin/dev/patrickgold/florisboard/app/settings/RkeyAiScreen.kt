@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import android.content.ClipData
 import android.content.ClipboardManager
+import dev.patrickgold.florisboard.FlorisImeService
 import dev.patrickgold.florisboard.app.components.FlorisScreenNg
 import dev.patrickgold.florisboard.app.rkey.ReplyMemoryStore
 import dev.patrickgold.florisboard.app.rkey.RkeyGeminiClient
@@ -42,17 +43,21 @@ fun RkeyAiScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("rkey_ai", android.content.Context.MODE_PRIVATE) }
+    val launchContext = remember {
+        val pendingDraft = prefs.getString("pending_ai_draft", "").orEmpty()
+        val hasEditorTarget = prefs.getBoolean("pending_ai_target", false)
+        prefs.edit().remove("pending_ai_draft").remove("pending_ai_target").apply()
+        pendingDraft to hasEditorTarget
+    }
     val memory = remember { ReplyMemoryStore(context.applicationContext) }
     DisposableEffect(memory) {
         onDispose { memory.close() }
     }
     var apiKey by remember { mutableStateOf(RkeySecureSettings.readGeminiKey(context).orEmpty()) }
     var learningEnabled by remember { mutableStateOf(prefs.getBoolean("local_learning_enabled", false)) }
-    var draft by remember {
-        val pending = prefs.getString("pending_ai_draft", "").orEmpty()
-        prefs.edit().remove("pending_ai_draft").apply()
-        mutableStateOf(pending)
-    }
+    var draft by remember { mutableStateOf(launchContext.first) }
+    val originDraft = launchContext.first
+    var editorTargetAvailable by remember { mutableStateOf(launchContext.second) }
     var memoryDraft by remember { mutableStateOf("") }
     var searchText by remember { mutableStateOf("") }
     var matches by remember { mutableStateOf(emptyList<String>()) }
@@ -119,6 +124,16 @@ fun RkeyAiScreen() {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Text(result)
+                        if (editorTargetAvailable && draft == originDraft) {
+                            TextButton(onClick = {
+                                editorTargetAvailable = false
+                                status = if (FlorisImeService.applyRkeyAiSuggestion(originDraft, result)) {
+                                    "Suggestion applied to the original field."
+                                } else {
+                                    "The original field changed or is no longer available. Copy the suggestion instead."
+                                }
+                            }) { Text("Apply to field") }
+                        }
                         TextButton(onClick = {
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
                             clipboard?.setPrimaryClip(ClipData.newPlainText("Rkey AI suggestion", result))

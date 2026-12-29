@@ -69,7 +69,8 @@ class FlorisApplication : Application() {
         init {
             try {
                 System.loadLibrary("fl_native")
-            } catch (_: Exception) {
+            } catch (_: LinkageError) {
+                // Native support is optional in builds without the NDK module.
             }
         }
 
