@@ -1,0 +1,27 @@
+# Rkey
+
+Rkey is an Android keyboard based on the open-source FlorisBoard project. It combines everyday keyboard input with optional, privacy-focused writing assistance and local reply memory.
+
+## Features
+
+- Android keyboard with customizable layouts, themes, emoji, and clipboard tools.
+- Optional local reply memory with keyword search. Learning is off by default, stays on the device, and skips password, email, and fields that opt out of personalized learning. Saved memory can be searched or cleared from Rkey AI & Memory settings.
+- Gemini writing tools for grammar and clarity fixes and reply drafts. The API key is encrypted with Android Keystore. Text is sent to Google only when the user taps an AI action, and suggestions are shown for review.
+
+## Build from PowerShell
+
+Android Studio is not required. Install JDK 21 and Android SDK command-line tools, then install Android SDK Platform 37.0 and Build Tools 37.0.0:
+
+```powershell
+sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+```
+
+Build the debug APK:
+
+```powershell
+.\build-rkey.ps1
+```
+
+The APK is created at `app/build/outputs/apk/debug/app-debug.apk`. Release builds need a signing key and signing configuration before distribution.
+
+Rkey is based on FlorisBoard and includes its Apache License 2.0 notices.
