@@ -4,8 +4,13 @@ import android.content.Context
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import java.util.concurrent.Executors
 
 object RkeyLocalLearning {
+    private val writer = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "rkey-local-learning").apply { isDaemon = true }
+    }
+
     fun captureFinishedText(context: Context, editorInfo: EditorInfo?, inputConnection: InputConnection?) {
         if (editorInfo == null || inputConnection == null) return
         val enabled = context.getSharedPreferences("rkey_ai", Context.MODE_PRIVATE)
@@ -29,6 +34,8 @@ object RkeyLocalLearning {
 
         val text = inputConnection.getTextBeforeCursor(4_000, 0)?.toString()?.trim().orEmpty()
         if (text.length < 12) return
-        Thread({ runCatching { ReplyMemoryStore(context.applicationContext).use { it.save(text) } } }, "rkey-local-learning").start()
+        writer.execute {
+            runCatching { ReplyMemoryStore(context.applicationContext).use { it.save(text) } }
+        }
     }
 }
