@@ -19,7 +19,6 @@ package dev.patrickgold.florisboard
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
 import android.content.res.Configuration
 import android.inputmethodservice.ExtractEditText
 import android.os.Build
@@ -40,6 +39,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
@@ -91,9 +91,23 @@ private var FlorisImeServiceReference = WeakReference<FlorisImeService?>(null)
  * up the window and context to be lifecycle-aware, so LiveData and Jetpack Compose can be used without issues.
  */
 class FlorisImeService : LifecycleInputMethodService() {
+    private var rkeyAiPanelVisibleState by mutableStateOf(false)
+    private var rkeyAiSessionVersionState by mutableIntStateOf(0)
+    private var rkeyAiOriginDraftState by mutableStateOf("")
+    private var rkeyAiHasEditorTargetState by mutableStateOf(false)
+
     companion object {
         private val InlineSuggestionUiSmallestSize = Size(0, 0)
         private val InlineSuggestionUiBiggestSize = Size(Int.MAX_VALUE, Int.MAX_VALUE)
+
+        val isRkeyAiPanelVisible: Boolean
+            get() = FlorisImeServiceReference.get()?.rkeyAiPanelVisibleState == true
+        val rkeyAiSessionVersion: Int
+            get() = FlorisImeServiceReference.get()?.rkeyAiSessionVersionState ?: 0
+        val rkeyAiOriginDraft: String
+            get() = FlorisImeServiceReference.get()?.rkeyAiOriginDraftState.orEmpty()
+        val rkeyAiHasEditorTarget: Boolean
+            get() = FlorisImeServiceReference.get()?.rkeyAiHasEditorTargetState == true
 
         fun currentInputConnection(): InputConnection? {
             return FlorisImeServiceReference.get()?.currentInputConnection
@@ -155,7 +169,7 @@ class FlorisImeService : LifecycleInputMethodService() {
             }
         }
 
-        /** Opens Rkey's writing tools with the selected text or current text before the cursor. */
+        /** Opens Rkey's inline writing panel with the selected text or current text before the cursor. */
         fun launchRkeyAi() {
             val ims = FlorisImeServiceReference.get() ?: return
             val editorInfo = ims.currentInputEditorInfo ?: return
@@ -177,21 +191,20 @@ class FlorisImeService : LifecycleInputMethodService() {
                 editorInfo.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
             ) return
 
+            if (ims.rkeyAiPanelVisibleState) {
+                ims.rkeyAiPanelVisibleState = false
+                return
+            }
             val draft = connection.getSelectedText(0)?.toString()?.takeIf { it.isNotBlank() }
                 ?: connection.getTextBeforeCursor(2_000, 0)?.toString().orEmpty()
-            ims.getSharedPreferences("rkey_ai", Context.MODE_PRIVATE).edit()
-                .putString("pending_ai_draft", draft)
-                .putBoolean("pending_ai_target", true)
-                .apply()
-            ims.requestHideSelf(0)
-            ims.launchActivity(FlorisAppActivity::class) {
-                it.action = Intent.ACTION_VIEW
-                it.data = Uri.parse("ui://florisboard/settings/rkey-ai")
-                it.addCategory(Intent.CATEGORY_BROWSABLE)
-                it.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
+            ims.rkeyAiOriginDraftState = draft
+            ims.rkeyAiHasEditorTargetState = draft.isNotBlank()
+            ims.rkeyAiSessionVersionState++
+            ims.rkeyAiPanelVisibleState = true
+        }
+
+        fun closeRkeyAiPanel() {
+            FlorisImeServiceReference.get()?.rkeyAiPanelVisibleState = false
         }
 
         fun showUi() {
