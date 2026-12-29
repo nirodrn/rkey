@@ -21,6 +21,17 @@ if (-not (Test-Path (Join-Path $sdkPath "build-tools\37.0.0\aapt.exe"))) {
 }
 if (Test-Path $javaPath) { $env:JAVA_HOME = $javaPath }
 $env:ANDROID_HOME = $sdkPath
+$signingVariables = @(
+    $env:RKEY_RELEASE_KEYSTORE_FILE,
+    $env:RKEY_RELEASE_STORE_PASSWORD,
+    $env:RKEY_RELEASE_KEY_ALIAS,
+    $env:RKEY_RELEASE_KEY_PASSWORD
+)
+$providedSigningValueCount = @($signingVariables | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count
+$releaseSigningConfigured = $providedSigningValueCount -eq 4
+if ($providedSigningValueCount -notin @(0, 4)) {
+    throw "Set all RKEY_RELEASE_* signing environment variables, or clear them to build an unsigned release APK."
+}
 
 $task = if ($Variant -eq "debug") { ":app:assembleDebug" } else { ":app:assembleRelease" }
 Push-Location $projectRoot
@@ -29,8 +40,16 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Gradle build failed with exit code $LASTEXITCODE" }
     $apk = if ($Variant -eq "debug") {
         Join-Path $projectRoot "app\build\outputs\apk\debug\app-debug.apk"
+    } elseif ($releaseSigningConfigured) {
+        Join-Path $projectRoot "app\build\outputs\apk\release\app-release.apk"
     } else {
         Join-Path $projectRoot "app\build\outputs\apk\release\app-release-unsigned.apk"
+    }
+    if (-not (Test-Path $apk)) { throw "Build completed but expected APK was not found: $apk" }
+    if ($Variant -eq "release" -and $releaseSigningConfigured) {
+        & (Join-Path $sdkPath "build-tools\37.0.0\apksigner.bat") verify --verbose $apk | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Release APK signature verification failed." }
+        Write-Output "Release APK signature verified."
     }
     Write-Output "APK: $apk"
 } finally {

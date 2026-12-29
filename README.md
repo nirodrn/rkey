@@ -24,4 +24,6 @@ Build the debug APK:
 
 The APK is created at `app/build/outputs/apk/debug/app-debug.apk`. Release builds need a signing key and signing configuration before distribution.
 
+To create a signed release from PowerShell, set these environment variables in the current session and run `.\build-rkey.ps1 -Variant release`: `RKEY_RELEASE_KEYSTORE_FILE`, `RKEY_RELEASE_STORE_PASSWORD`, `RKEY_RELEASE_KEY_ALIAS`, and `RKEY_RELEASE_KEY_PASSWORD`. Keep the keystore outside the repository. The script verifies the signed APK before reporting its path. With these variables unset, the release build is unsigned.
+
 Rkey is based on FlorisBoard and includes its Apache License 2.0 notices.

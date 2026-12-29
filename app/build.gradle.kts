@@ -36,6 +36,16 @@ val projectVersionNameSuffix = projectVersionName.substringAfter("-", "").let { 
         suffix
     }
 }
+val releaseSigningValues = listOf(
+    providers.environmentVariable("RKEY_RELEASE_KEYSTORE_FILE").orNull,
+    providers.environmentVariable("RKEY_RELEASE_STORE_PASSWORD").orNull,
+    providers.environmentVariable("RKEY_RELEASE_KEY_ALIAS").orNull,
+    providers.environmentVariable("RKEY_RELEASE_KEY_PASSWORD").orNull,
+)
+val releaseSigningConfigured = releaseSigningValues.all { !it.isNullOrBlank() }
+if (releaseSigningValues.any { !it.isNullOrBlank() } && !releaseSigningConfigured) {
+    throw GradleException("Set all RKEY_RELEASE_* signing environment variables, or clear them to build an unsigned release APK.")
+}
 
 kotlin {
     compilerOptions {
@@ -94,6 +104,17 @@ configure<ApplicationExtension> {
         compose = true
     }
 
+    if (releaseSigningConfigured) {
+        signingConfigs {
+            create("rkeyRelease") {
+                storeFile = file(releaseSigningValues[0]!!)
+                storePassword = releaseSigningValues[1]
+                keyAlias = releaseSigningValues[2]
+                keyPassword = releaseSigningValues[3]
+            }
+        }
+    }
+
     buildTypes {
         named("debug") {
             applicationIdSuffix = ".debug"
@@ -114,6 +135,10 @@ configure<ApplicationExtension> {
 
         named("release") {
             versionNameSuffix = projectVersionNameSuffix
+
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("rkeyRelease")
+            }
 
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isMinifyEnabled = true
